@@ -278,12 +278,14 @@ export async function orchestratePlan(options: OrchestratePlanOptions): Promise<
             : "INTERNAL_ERROR";
       const phase =
         err instanceof PlanningTimeoutError || err instanceof PlanningError ? err.phase : "orchestrator";
+      const reason = err instanceof Error ? err.message : "unknown";
       console.error(
         JSON.stringify({
           event: "planning_failed",
           requestId,
           code,
           phase,
+          reason,
           durationMs: Date.now() - startedAt,
         }),
       );

@@ -1,20 +1,35 @@
 import "server-only";
 import { GoogleGenAI, type Schema } from "@google/genai";
-import { getGeminiFallbackModels, getGeminiModel } from "./config";
+import {
+  getGeminiApiKeys,
+  getGeminiModel,
+  getGeminiModels,
+  isGeminiLoadBalancingEnabled,
+} from "./config";
 import { ConfigurationError, PlanningError, PlanningTimeoutError } from "./errors";
 import { isAbortOrTimeoutError } from "./json";
+import { buildAttemptTargets, RoundRobinCursor } from "./load-balancer";
 
 export const GEMINI_MODEL = getGeminiModel();
 
-const PRIMARY_ATTEMPT_TIMEOUT_MS = 14_000;
+const PRIMARY_ATTEMPT_TIMEOUT_MS = 7_500;
+const geminiKeyCursor = new RoundRobinCursor();
+const geminiModelCursor = new RoundRobinCursor();
 
-export function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+export function getGeminiClient(explicitApiKey?: string) {
+  const apiKey = explicitApiKey?.trim() || getGeminiApiKeys()[0];
   if (!apiKey) {
     throw new ConfigurationError("Missing required server environment variable: GEMINI_API_KEY.");
   }
 
   return new GoogleGenAI({ apiKey });
+}
+
+function getThinkingConfigForModel(model: string) {
+  if (model.startsWith("gemini-3") || model.startsWith("gemini-4")) {
+    return { thinkingBudget: 0 };
+  }
+  return undefined;
 }
 
 interface GeminiJsonRequest {
@@ -56,8 +71,8 @@ function createAttemptSignal(
 }
 
 /**
- * Invokes Gemini structured JSON generation with bounded failover across
- * configured fallback models when the primary model is unavailable or slow.
+ * Invokes Gemini structured JSON generation with round-robin API-key/model load
+ * balancing and bounded failover when a target is unavailable, rate-limited, or slow.
  */
 export async function generateGeminiJson({
   phase,
@@ -67,29 +82,46 @@ export async function generateGeminiJson({
   temperature,
   signal,
 }: GeminiJsonRequest): Promise<string | undefined> {
-  const client = getGeminiClient();
-  const models = [getGeminiModel(), ...getGeminiFallbackModels()];
+  const keys = getGeminiApiKeys();
+  if (keys.length === 0) {
+    throw new ConfigurationError("Missing required server environment variable: GEMINI_API_KEY.");
+  }
 
-  for (let i = 0; i < models.length; i += 1) {
-    const model = models[i];
-    const hasNextFallback = i < models.length - 1;
+  const targets = buildAttemptTargets({
+    keys,
+    models: getGeminiModels(),
+    keyCursor: geminiKeyCursor,
+    modelCursor: geminiModelCursor,
+    rotateModels: isGeminiLoadBalancingEnabled(),
+    maxAttempts: 4,
+  });
+
+  for (let i = 0; i < targets.length; i += 1) {
+    const target = targets[i];
+    const hasNextFallback = i < targets.length - 1;
 
     if (signal?.aborted) {
-      throw new PlanningTimeoutError(`${phase} exceeded timeout before calling ${model}.`, phase);
+      throw new PlanningTimeoutError(
+        `${phase} exceeded timeout before calling ${target.model}.`,
+        phase,
+      );
     }
 
+    const client = getGeminiClient(target.apiKey);
     const attempt = createAttemptSignal(
       signal,
       hasNextFallback ? PRIMARY_ATTEMPT_TIMEOUT_MS : null,
     );
+    const thinkingConfig = getThinkingConfigForModel(target.model);
 
     try {
       const response = await client.models.generateContent({
-        model,
+        model: target.model,
         contents,
         config: {
           systemInstruction,
           temperature,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
           responseMimeType: "application/json",
           responseSchema,
           abortSignal: attempt.signal,
@@ -106,19 +138,22 @@ export async function generateGeminiJson({
       }
 
       if (hasNextFallback) {
+        const next = targets[i + 1];
         console.warn(
           JSON.stringify({
-            event: "gemini_model_fallback",
+            event: "gemini_failover",
             phase,
-            failedModel: model,
-            nextModel: models[i + 1],
+            failedModel: target.model,
+            failedKeySlot: target.keySlot,
+            nextModel: next.model,
+            nextKeySlot: next.keySlot,
           }),
         );
         continue;
       }
 
       if (isAbortOrTimeoutError(err)) {
-        throw new PlanningTimeoutError(`${phase} timed out across all Gemini models.`, phase);
+        throw new PlanningTimeoutError(`${phase} timed out across all Gemini targets.`, phase);
       }
       throw new PlanningError(`${phase} provider request failed.`, phase);
     } finally {
