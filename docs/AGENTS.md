@@ -18,7 +18,7 @@ Instruct each agent to return exactly one JSON object matching its named schema,
 
 **Output:** `TaskBreakdown`: `tasks[]` entries with `id`, `title`, `description`, `priority`, `dueDate`, `dependsOn[]`, and `instructions`.
 
-## 2. Workhorse — xAI Grok
+## 2. Workhorse — Groq
 
 **Responsibility:** Turn the brief and Mastermind breakdown into a practical plan with a schedule, category-level budget, and checklist.
 

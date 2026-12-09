@@ -7,7 +7,7 @@ Implement one App Router route: `POST /api/plan` (`app/api/plan/route.ts`). The 
 ## Provider integrations
 
 - **Gemini:** use `@google/genai` from server-only modules with `GEMINI_API_KEY`. Use a configurable model ID through `GEMINI_MODEL` and request JSON/structured output when supported. Validate the returned content locally.
-- **Grok:** call the official xAI API from a server-only adapter with `XAI_API_KEY`, configurable `XAI_MODEL`, and JSON/structured output mode supported by the chosen endpoint. Do not expose the key or make calls from client components.
+- **Groq:** call the official Groq API from a server-only adapter with `GROQ_API_KEY`, configurable `GROQ_MODEL`, and JSON/structured output mode supported by the chosen endpoint. Do not expose the key or make calls from client components.
 - Keep adapter interfaces small: agent-specific input in, raw provider text/structured payload out; shared parsing and Zod validation follow. Pin/install current compatible package versions during implementation and follow their official SDK/API contract.
 
 ## Orchestration

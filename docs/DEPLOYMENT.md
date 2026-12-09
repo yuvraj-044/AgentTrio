@@ -2,34 +2,54 @@
 
 ## Environment variables
 
-Configure in local `.env.local` (gitignored) and in Vercel Project Settings. Never use a `NEXT_PUBLIC_` prefix for provider credentials.
+Configure in local `.env.local` (gitignored) and in Vercel Project Settings (**Settings → Environment Variables**). Never use a `NEXT_PUBLIC_` prefix for provider credentials.
 
-| Name | Required | Purpose |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | Yes | Server-side Gemini authentication for Mastermind and Devil's Advocate. |
-| `GEMINI_MODEL` | Recommended | Supported Gemini model identifier used by the adapter. |
-| `XAI_API_KEY` | Yes | Server-side xAI authentication for Workhorse. |
-| `XAI_MODEL` | Recommended | Supported xAI model identifier used by the adapter. |
-| `PLANNING_TIMEOUT_MS` | No | Overall route budget; use a bounded value compatible with the selected Vercel plan. |
+| Name | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `GEMINI_API_KEY` | Yes | — | Server-side Gemini authentication for Mastermind and Devil's Advocate. |
+| `GEMINI_MODEL` | Recommended | `gemini-4-hydrogen` | Primary Gemini model identifier (`gemini-4-hydrogen`, `gemini-3.1-flash-lite`, etc.). |
+| `GEMINI_FALLBACK_MODELS` | No | `gemini-3.1-flash-lite,gemini-3-flash-preview,gemini-flash-lite-latest` | Comma-separated Gemini fallback models used automatically on transient 503/429/timeout. |
+| `GROQ_API_KEY` | Yes | — | Server-side Groq authentication for Workhorse. |
+| `GROQ_MODEL` | Recommended | `openai/gpt-oss-120b` | Supported Groq model identifier used by the adapter. |
+| `PLANNING_TIMEOUT_MS` | No | `50000` | Overall orchestrator budget in milliseconds (clamped between `5000` and `290000`). |
 
-Model IDs and endpoint behavior must be checked against current provider docs during implementation. Never commit `.env.local` or print secret values in CI logs.
+Never commit `.env`, `.env.local`, or print secret values in CI logs or responses.
 
-## GitHub workflow
+## Vercel configuration
 
-1. Initialize the repository, commit the documentation and subsequent implementation, and push to GitHub.
-2. Protect the deployment branch as appropriate for the team. Use pull requests for changes and require CI checks before merging.
-3. CI installs the lockfile-pinned dependencies, runs formatting/lint, type-check, unit/integration tests with mocked providers, and production build. CI does not need live provider keys.
-4. Store any required CI secrets in GitHub Actions secrets, only if a workflow truly needs them. Keep production provider keys in Vercel, not repository files.
+No `vercel.json` is required:
 
-## Vercel deployment
+- **Framework Preset:** Next.js (auto-detected)
+- **Build Command:** `npm run build` (`next build --webpack`)
+- **Output Directory:** `.next` (default)
+- **Runtime & Function Limits:** `src/app/api/plan/route.ts` explicitly sets `export const runtime = "nodejs"`, `export const dynamic = "force-dynamic"`, and `export const maxDuration = 60`.
+  - Keep `PLANNING_TIMEOUT_MS` at `50000` (50s) when deploying with `maxDuration = 60` so the orchestrator aborts cleanly with `504 PLANNING_TIMEOUT` before Vercel terminates the function.
+  - On Vercel Pro, you may increase `maxDuration` and `PLANNING_TIMEOUT_MS` if using slower reasoning models.
 
-1. Import the GitHub repository into Vercel and select the Next.js framework preset (App Router).
-2. Add the production and preview provider environment variables in Vercel settings; use separate provider keys where available.
-3. Set the project's Node.js runtime to a version supported by the chosen Next.js and provider SDK versions. Ensure the function timeout covers sequential calls plus the single correction pass within the account plan's limit.
-4. Deploy a preview and verify form validation, mocked/controlled planning flow, safe configuration errors, and no browser bundle exposure of provider keys.
-5. Merge to the production branch or promote the verified preview to deploy production. Confirm health through a real request with valid keys, while controlling provider spend.
-6. For key rotation, update Vercel environment settings and redeploy. Review logs for safe error codes and latency; do not log prompts or secrets.
+## Pre-deploy verification
+
+Run all checks locally before pushing:
+
+```bash
+npm install
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+## GitHub & Vercel deployment steps
+
+1. Verify `git status` shows no `.env` or `.env.local` files tracked.
+2. Push to GitHub (`git push origin main`).
+3. In Vercel, click **Add New… → Project** and import your GitHub repository (`Next.js` preset).
+4. Add `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, and optionally `PLANNING_TIMEOUT_MS` for Production and Preview environments.
+5. Trigger **Deploy** and verify:
+   - `GET /api/health` returns `200` with `{"status":"ok","application":"agent-trio"}`.
+   - Submitting an invalid form returns `400 INVALID_REQUEST` without calling providers.
+   - Submitting a valid event brief returns a validated plan, computed budget summary, and Devil's Advocate review.
 
 ## MVP operational limits
 
-No database means plans are not saved server-side. No authentication means the public endpoint can incur provider usage. Set reasonable request/body/time limits and provider-side usage controls before sharing the public URL; any later abuse protection or persistence is outside this no-auth/no-database MVP scope.
+- No database or authentication is included in the MVP.
+- `POST /api/plan` enforces a 32 KB request cap and a per-instance sliding-window rate limiter (`10` requests/minute/IP). Configure provider-side spend limits and Vercel Firewall rules before sharing a public URL widely.

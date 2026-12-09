@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "The Agent Trio — AI Event Planner",
-  description: "Turn your event idea into a thoughtful, practical plan.",
+  description:
+    "Collaborative multi-agent event planning powered by Gemini and Groq with deterministic budget and schedule checks.",
 };
 
 export default function RootLayout({
@@ -13,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="min-h-screen bg-[#F4F0E6] text-[#24231F] antialiased">{children}</body>
     </html>
   );
 }

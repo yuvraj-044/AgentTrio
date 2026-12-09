@@ -2,7 +2,7 @@
 
 ## Approach
 
-Test shared Zod schemas and deterministic business-check functions without provider calls. Test the route/orchestrator with mocked Gemini and xAI adapters so sequencing, retry count, and error mapping are deterministic. Keep any live-provider smoke check manual and optional; never require real keys in CI. No database fixtures are needed.
+Test shared Zod schemas and deterministic business-check functions without provider calls. Test the route/orchestrator with mocked Gemini and Groq adapters so sequencing, retry count, and error mapping are deterministic. Keep any live-provider smoke check manual and optional; never require real keys in CI. No database fixtures are needed.
 
 ## Required cases
 
@@ -18,7 +18,7 @@ Test shared Zod schemas and deterministic business-check functions without provi
 | Valid budget arithmetic | Categories sum within budget, including decimal amounts. | `allocated` and `remaining` are computed exactly in integer cents; totals reconcile to input budget. |
 | Date conflict | Task or schedule date is invalid/after event date, or schedule violates prerequisite ordering. | Finding/correction attempt where possible; invalid final draft is rejected. |
 | Dependency conflict | Unknown, self, or cyclic dependency. | Schema/business validation rejects it; no invalid plan reaches the client. |
-| Provider failure | Gemini/xAI timeout, rate limit, or unavailable response. | Safe `502`/`504`; no secret or provider body leaked; no unbounded retries. |
+| Provider failure | Gemini/Groq timeout, rate limit, or unavailable response. | Safe `502`/`504`; no secret or provider body leaked; no unbounded retries. |
 | Initial review passes | All agents return valid data and review passes. | Exactly three sequential agent calls; `200`, `correctionAttempted: false`. |
 | One correction succeeds | First review fails; revised plan passes second review. | Exactly five sequential calls; `200`, `correctionAttempted: true`, final review passes. |
 | Review still fails after retry | Second review fails but final plan meets hard checks. | Exactly five calls; `200` with `review.passed: false` and findings. |

@@ -4,7 +4,7 @@
 
 1. The planner accepts an event type, event date, total budget, guest count, and optional description/preferences.
 2. The server validates input before making provider calls.
-3. The server runs Mastermind (Gemini), Workhorse (xAI Grok), and Devil's Advocate (Gemini) sequentially.
+3. The server runs Mastermind (Gemini), Workhorse (Groq), and Devil's Advocate (Gemini) sequentially.
 4. Mastermind returns a structured task breakdown with dependencies, priorities, and planning instructions.
 5. Workhorse returns a structured schedule, budget allocation, and actionable checklist.
 6. Devil's Advocate returns a structured review covering missing tasks, budget issues, scheduling/date conflicts, and inconsistencies.
@@ -16,7 +16,7 @@
 ## Non-functional requirements
 
 - Next.js App Router and TypeScript, with Tailwind CSS for styling.
-- Gemini integration through `@google/genai`; Grok integration through the official xAI API using its documented chat completions interface.
+- Gemini integration through `@google/genai`; Groq integration through the official Groq OpenAI-compatible API using its documented chat completions interface.
 - Zod schemas validate user input and every agent response.
 - Provider keys are server-only; no key is embedded in client bundles or returned in API responses.
 - Calls are sequential, bounded by request/provider timeouts, and limited to one correction pass.

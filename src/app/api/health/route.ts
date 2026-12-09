@@ -1,7 +1,18 @@
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
 export function GET() {
-  return Response.json({
-    status: "ok",
-    application: "agent-trio",
-    timestamp: new Date().toISOString(),
-  });
+  return NextResponse.json(
+    {
+      status: "ok",
+      application: "agent-trio",
+      timestamp: new Date().toISOString(),
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }

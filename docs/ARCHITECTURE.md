@@ -9,7 +9,7 @@ Browser (Next.js UI)
 Next.js route handler (server only)
   | validate request with Zod
   | Mastermind: Gemini -> validated task breakdown
-  | Workhorse: xAI Grok -> validated draft plan
+  | Workhorse: Groq -> validated draft plan
   | Devil's Advocate: Gemini -> validated review
   | if rejected: Workhorse revision -> Devil's Advocate final review (one retry)
   | validate final plan + deterministic budget/date/dependency checks
@@ -24,7 +24,7 @@ No browser-to-provider calls occur. No database or authentication is present; re
 - **Presentation:** App Router page and reusable React components collect input, submit it, and render progress/errors/results. Tailwind styles the interface.
 - **API boundary:** `POST /api/plan` parses JSON and validates it with the shared Zod request schema before orchestration.
 - **Orchestrator:** A server-only TypeScript service invokes agents in order, passes only necessary context, caps the correction cycle at one, and applies timeouts/error mapping.
-- **Provider adapters:** Gemini uses `@google/genai`; xAI uses the official xAI API. Provider-specific structured-output configuration is used where supported, then returned text is parsed as JSON and validated locally regardless.
+- **Provider adapters:** Gemini uses `@google/genai`; Groq uses the official Groq OpenAI-compatible API. Provider-specific structured-output configuration is used where supported, then returned text is parsed as JSON and validated locally regardless.
 - **Schemas and checks:** Shared Zod schemas define agent and API contracts. Deterministic functions validate dependency/date/budget consistency and compute totals.
 
 ## Data flow

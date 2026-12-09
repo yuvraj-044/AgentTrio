@@ -21,7 +21,7 @@ Use small components in the page/component tree; no state-management framework i
 
 1. Client-side checks provide quick feedback, but server validation is authoritative.
 2. On submit, trim optional text, create the `PlanRequest`, show loading state, and POST JSON to `/api/plan`.
-3. Prevent double submission. Do not call Gemini or xAI from the browser.
+3. Prevent double submission. Do not call Gemini or Groq from the browser.
 4. On `200`, render the plan and review. A response with `review.passed: false` is a completed result with visible unresolved issues, not a success badge.
 5. On `400`, map field errors to inputs. On provider/timeout/server errors, show a concise message and allow explicit resubmission.
 6. Preserve the user's entered form values when a request fails. Avoid silently resubmitting because provider calls may be costly.
